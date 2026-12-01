@@ -1,6 +1,6 @@
 ---
 name: video-to-piano-skill
-description: Transforme une vidéo tutoriel de piano (Synthesia « barres qui tombent », ou clavier dessiné dont les touches se colorent, avec ou sans partition et vrai piano filmé) en une page interactive pour apprendre le morceau — clavier qui montre les touches, notes séparées main droite / main gauche, mesure par mesure, lecture avec de vrais sons de piano, tempo réglable et boucle. À utiliser dès que l'utilisateur fournit une vidéo de piano (un fichier .mp4, .mov, .webm… ou une adresse YouTube) et veut apprendre à jouer le morceau, en extraire les notes, obtenir « la partition » ou savoir quelles touches appuyer, même s'il ne demande pas explicitement une page. Also use for "piano tutorial video to notes", "Synthesia video to sheet / keyboard view", "learn this piano song from a video".
+description: Transforme une vidéo tutoriel de piano (Synthesia « barres qui tombent », ou clavier dessiné dont les touches se colorent, avec ou sans partition et vrai piano filmé), ou à défaut un enregistrement de piano seul (MP3, WAV, M4A, bande-son d'une vidéo sans clavier dessiné), en une page interactive pour apprendre le morceau — clavier qui montre les touches, notes séparées main droite / main gauche, mesure par mesure, lecture avec de vrais sons de piano, tempo réglable et boucle. À utiliser dès que l'utilisateur fournit une vidéo de piano (un fichier .mp4, .mov, .webm… ou une adresse YouTube) ou un enregistrement audio de piano seul (.mp3, .wav, .m4a) et veut apprendre à jouer le morceau, en extraire les notes, obtenir « la partition » ou savoir quelles touches appuyer, même s'il ne demande pas explicitement une page. Also use for "piano tutorial video to notes", "Synthesia video to sheet / keyboard view", "learn this piano song from a video", "piano mp3 to notes".
 ---
 
 # Vidéo de piano → page d'apprentissage
@@ -9,10 +9,24 @@ Une vidéo tutoriel montre un clavier dont les touches s'allument. Ce skill lit 
 
 Le résultat s'ouvre par double-clic sur `index.html`, sans serveur ni connexion.
 
+## Deux voies d'entrée
+
+| | Voie image (étapes 0 à 3) | Voie audio (étape A) |
+|---|---|---|
+| Source | vidéo avec un clavier dessiné dont les touches se colorent | enregistrement de piano seul : MP3, WAV, M4A, bande-son d'une vidéo |
+| Fiabilité | lecture exacte, contre-vérifiable par une seconde source | estimation par un modèle : environ 1 note sur 20 manquée, 1 sur 10 en trop |
+| Mains | souvent données par la couleur | toujours déduites |
+| Installation | aucune | environ 900 Mo, une fois, avec l'accord de l'utilisateur |
+
+**Prendre la voie image chaque fois que la vidéo montre un clavier dessiné.** La voie audio sert quand il n'y en a pas : fichier son seul, vrai piano filmé, partition qui défile sans clavier. Les deux voies aboutissent au même fichier `work/events.json`, et le déroulé est commun à partir de l'étape 4.
+
+La voie audio ne convient qu'au **piano seul**. S'il y a du chant, d'autres instruments, une voix qui commente ou un bruit de fond marqué, le modèle invente des notes sans rien signaler : le dire à l'utilisateur et ne pas produire de relevé. Écouter ou se renseigner avant (titre, description de la vidéo) ; en cas de doute, demander.
+
 ## Ce qu'il faut avant de commencer
 
 - **macOS** avec les outils en ligne de commande Xcode (`swiftc`) et `python3`. La lecture de la vidéo passe par AVFoundation, donc aucun autre outil n'est requis pour un fichier local. Pour partir d'une adresse en ligne, il faut en plus `yt-dlp`. Sur un autre système, voir `references/sans-macos.md` (variante ffmpeg, non testée).
-- **Une vidéo avec un clavier dessiné** dont les touches se colorent quand elles sont jouées, sur toute la largeur de l'image. C'est ce clavier que le skill lit. Un vrai piano filmé seul, sans clavier dessiné, ne convient pas : le dire à l'utilisateur plutôt que de produire un relevé faux.
+- **Voie image : une vidéo avec un clavier dessiné** dont les touches se colorent quand elles sont jouées, sur toute la largeur de l'image. C'est ce clavier que le skill lit. Un vrai piano filmé n'est jamais lu à l'image : sans clavier dessiné, passer par le son (voie audio) si c'est du piano seul, sinon le dire à l'utilisateur plutôt que de produire un relevé faux.
+- **Voie audio : le modèle de transcription**, installé une fois dans `<skill>/.venv` (étape A). Le son est décodé par `afconvert`, fourni avec macOS ; ffmpeg n'est pas nécessaire.
 
 Les vidéos varient beaucoup. Deux familles ont été rencontrées, et le déroulé couvre les deux :
 
@@ -43,13 +57,55 @@ Dans tout ce qui suit, `<skill>` est le dossier de ce skill et les commandes se 
 
 ## Les étapes
 
+### A. Voie audio : relever les notes à l'oreille (remplace les étapes 0 à 3)
+
+**Installation, une seule fois.** Si `<skill>/.venv` n'existe pas, demander l'accord de l'utilisateur en disant ce qui sera installé : environ 900 Mo dans ce seul dossier (PyTorch, la bibliothèque `piano_transcription_inference` de ByteDance, et son modèle de 165 Mo téléchargé depuis zenodo.org), rien ailleurs sur la machine, supprimable en effaçant `.venv`. Puis :
+
+```bash
+python3 "<skill>/scripts/audio_to_events.py" --setup
+```
+
+**Récupérer le son**, si l'utilisateur donne une adresse :
+
+```bash
+sh "<skill>/scripts/fetch_audio.sh" "<url>" work
+```
+
+Le script prend la piste son seule, en M4A, et affiche le titre, la chaîne, la durée, puis le chemin du fichier. Un fichier local (MP3, WAV, M4A, AIFF, ou une vidéo MP4 / MOV avec sa bande-son) s'utilise tel quel.
+
+**Transcrire** (environ 40 s pour 2 minutes de musique) :
+
+```bash
+python3 "<skill>/scripts/audio_to_events.py" "<fichier son>" work [--from <début_s> --to <fin_s>]
+```
+
+Le script écrit `work/events.json`, sans couleur, et `work/events.audio.json`, qui garde en plus la force de chaque note. Lire le résumé : les notes les plus fréquentes donnent la tonalité, les longs silences séparent les parties (ne garder que l'interprétation avec `--from` / `--to`).
+
+Ce que vaut ce relevé, mesuré sur un morceau dont les 460 notes étaient connues par l'image (piano de synthèse, son propre) :
+
+- **438 notes sur 460 retrouvées (95 %)**, 22 manquées, toutes dans le médium, de G#3 à G#4 (accompagnement, notes intérieures d'accords) ;
+- **49 notes en trop sur 487 relevées (10 %)**, dont 29 sous C3, alors que le morceau n'en compte que 24 vraies à cette hauteur : le plus souvent une note fantôme à l'octave d'une note réellement jouée (32 des 49), ou une basse répétée qui n'a été jouée qu'une fois ;
+- l'aigu est sûr : 131 notes sur 131 à partir de C5, une seule en trop ;
+- les instants sont exacts à 8 ms près en médiane (20 ms pour 95 % des notes) ; les durées sont moins sûres (écart médian 0,3 s).
+
+Ces chiffres valent pour un son propre. Un enregistrement réel (salle qui résonne, pédale appuyée, piano désaccordé, MP3 très compressé) n'a pas été mesuré et donnera sans doute moins bien.
+
+La suite se fait avec ce que la voie audio n'a pas :
+
+- **Aucune contre-vérification** (étape 3) : il n'existe pas de seconde source. Le dire tel quel. Si une partition est affichée ou fournie, s'en servir pour contrôler le dump mesure par mesure.
+- **Pas de couleur** : à l'étape 5, les mains sont déduites avec `hands.split` et `hands.overrides`.
+- **Nettoyer le dump** (étape 4) en connaissance de cause : une basse qui double à l'octave inférieure une note de l'accompagnement, ou qui se répète alors que le motif des autres mesures ne la répète pas, est probablement une note en trop. Ne supprimer une note de `work/events.json` que si le motif des mesures voisines le justifie, et garder le compte de ce qui a été retiré pour le rapport. Dans `work/events.audio.json`, les notes de force inférieure à 40 sont les plus douteuses, mais la force seule ne suffit pas à trier (essai : écarter les notes sous 40 enlève 12 fausses notes et 17 vraies).
+- Le repère « vidéo m:ss » de la page est alors l'instant dans l'enregistrement.
+
+Passer ensuite directement à l'étape 4.
+
 ### 0. Si l'utilisateur donne une adresse au lieu d'un fichier
 
 ```bash
 sh "<skill>/scripts/fetch_video.sh" "<url>" work
 ```
 
-Le script télécharge avec `yt-dlp` la piste image seule, en MP4 H.264, 720p au plus : le skill ne lit pas le son, et cela évite d'avoir besoin de ffmpeg. Il affiche le titre, la chaîne et la durée, puis le chemin du fichier sur la dernière ligne. Le titre sert pour `meta.title`, et il dit souvent de quel type de vidéo il s'agit.
+Le script télécharge avec `yt-dlp` la piste image seule, en MP4 H.264, 720p au plus : la voie image ne lit pas le son, et cela évite d'avoir besoin de ffmpeg. Il affiche le titre, la chaîne et la durée, puis le chemin du fichier sur la dernière ligne. Le titre sert pour `meta.title`, et il dit souvent de quel type de vidéo il s'agit.
 
 Si `yt-dlp` manque, demander à l'utilisateur avant de l'installer (`brew install yt-dlp`). Si le téléchargement échoue (vidéo privée, restriction d'âge ou de pays), le dire et demander le fichier.
 
@@ -120,7 +176,7 @@ Seul l'ordre des notes est comparé, ce qui tolère un passage plus lent. Examin
 
 **Partition affichée** : comparer mesure par mesure le dump de l'étape 4 avec la partition agrandie par `pt_video crop`.
 
-Garder le résultat, avec ses limites, pour le rapport final. S'il n'existe aucune seconde source, le dire.
+Garder le résultat, avec ses limites, pour le rapport final. S'il n'existe aucune seconde source, le dire. C'est toujours le cas par la voie audio.
 
 ### 4. Caler la grille (tempo et mesures)
 
@@ -185,7 +241,7 @@ Corriger la config et relancer jusqu'à ce que ces trois contrôles soient bons.
 
 Dans `hands`, par ordre de priorité :
 
-1. `byColor` — `{"green": "R", "blue": "L"}` — seulement si la vidéo colore réellement chaque main (étape 2).
+1. `byColor` — `{"green": "R", "blue": "L"}` — seulement si la vidéo colore réellement chaque main (étape 2). Sans objet par la voie audio.
 2. `split` — numéro MIDI sous lequel une note va à la main gauche (60 = do central). Choisir la valeur qui sépare le mieux l'accompagnement de la mélodie d'après le dump.
 3. `overrides` — `[[mesure, pas, midi, "L"]]` pour les notes de la zone médiane mal classées.
 
@@ -208,13 +264,16 @@ Dire à l'utilisateur, sans enjoliver :
 - le nombre de notes et de mesures, la tonalité, le tempo (et s'il est libre) ;
 - quelle seconde source a servi à la contre-vérification, et son résultat ;
 - ce qui est déduit et non lu dans la vidéo : mains, sections, accords, positions imposées ;
-- ce qui n'a pas été vérifié (l'oreille : le son de la vidéo n'est pas analysé).
+- ce qui n'a pas été vérifié (par la voie image, l'oreille : le son de la vidéo n'est pas analysé).
+
+**Par la voie audio, dire en plus, en tête du rapport** : que les notes ont été relevées à l'oreille par un modèle et non lues ; qu'aucune seconde source ne les confirme ; qu'il faut s'attendre à environ une note manquée sur vingt et une note en trop sur dix, surtout dans les accords et le grave, la mélodie aiguë étant la partie la plus sûre ; que les mains sont entièrement déduites ; combien de notes ont été retirées à la main, et pourquoi. Conseiller de se fier à son oreille en comparant la lecture de la page à l'enregistrement, et de signaler ce qui sonne faux. Mettre aussi cette réserve dans `meta.subtitle` (par exemple « relevé à l'oreille, non contre-vérifié »), pour qu'elle reste visible sur la page.
 
 Si l'utilisateur veut apprendre le morceau, proposer un guide de travail adapté à son niveau (ordre des sections, passages difficiles, doigtés proposés). Ne pas simplifier la musique sans qu'il le demande.
 
 ## Limites à connaître
 
-- Le relevé vient de l'image seule. La bande-son n'est pas écoutée.
+- Voie image : le relevé vient de l'image seule. La bande-son n'est pas écoutée, et les deux voies ne sont pas croisées.
+- Voie audio : piano seul uniquement. Le relevé est une estimation, avec des erreurs dans les accords et le grave (chiffres à l'étape A), sans couleur pour les mains ni seconde source pour vérifier. Mesurée sur un seul morceau, au son de synthèse.
 - Chaque note est arrondie à la case la plus proche. À tempo libre, les repères « vidéo m:ss » sont exacts par mesure, mais la position à l'intérieur d'une mesure reste une estimation.
 - Les accords arpégés, les appoggiatures et les points d'orgue demandent une décision à la main (`grid.place`).
 - La pédale, les nuances et les doigtés ne figurent pas dans ce type de vidéo.
@@ -224,4 +283,5 @@ Si l'utilisateur veut apprendre le morceau, proposer un guide de travail adapté
 
 - `references/format.md` — format de `song.config.json` et de `song.js`, modules de l'interface.
 - `references/sans-macos.md` — produire les fichiers avec ffmpeg quand `swiftc` n'est pas disponible.
+- Modèle de la voie audio : Kong et al., « High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times » (ByteDance, 2021), bibliothèque `piano_transcription_inference`, licence MIT.
 - `assets/template/samples/ATTRIBUTION.txt` — origine et licence des sons de piano.

@@ -42,7 +42,7 @@
 
 ## `work/events.json` — notes détectées (généré)
 
-`[[début_s, durée_s, midi, couleur], ...]` trié par instant. C'est le relevé brut, avant tout calage : le conserver permet de refaire les étapes 4 à 6 sans relire la vidéo.
+`[[début_s, durée_s, midi, couleur], ...]` trié par instant. Par la voie audio (`audio_to_events.py`), la couleur est une chaîne vide, et `work/events.audio.json` contient les mêmes notes avec leur force (1 à 127) à la place. C'est le relevé brut, avant tout calage : le conserver permet de refaire les étapes 4 à 6 sans relire la vidéo.
 
 ## `song/song.js` — données lues par la page (généré)
 
