@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano — clavier main droite / main gauche</title>
+<link rel="stylesheet" href="app/styles.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="head">
+    <div class="brand"><h1 id="title"></h1><span id="subtitle"></span></div>
+    <div class="now" id="now" aria-live="polite"></div>
+  </div>
+  <div class="piano"><svg id="kb" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Clavier de piano montrant les touches à jouer"></svg></div>
+  <div class="bar-ctl">
+    <button class="ib" id="prev" aria-label="Note précédente" title="Flèche gauche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="ib play" id="play" title="Barre d'espace"></button>
+    <button class="ib" id="next" aria-label="Note suivante" title="Flèche droite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <span class="seg" id="hands" role="group" aria-label="Mains affichées">
+      <button data-h="both" class="on">Deux mains</button><button data-h="R">Droite</button><button data-h="L">Gauche</button>
+    </span>
+    <label class="ctl">Tempo <input type="range" id="tempo" min="25" max="73" value="45"> <b id="tempoV"></b></label>
+    <label class="ctl">Boucle <select id="loop"><option value="none">aucune</option><option value="bar">la mesure</option><option value="sec" selected>la section</option></select></label>
+    <label class="ctl"><input type="checkbox" id="snd" checked> Son</label>
+    <span class="engine" id="engine" aria-live="polite"></span>
+  </div>
+  <div class="prog" id="prog" title="Progression dans le morceau — cliquez pour vous déplacer"></div>
+</div></header>
+<main><div class="wrap">
+  <details class="help"><summary>Comment lire cette page</summary>
+    <p>Chaque mesure est découpée en cases égales, les chiffres marquent les temps. La ligne <b>MD</b> est la main droite, la ligne <b>MG</b> la main gauche. Cliquez sur une case, ou utilisez les flèches ← → : le clavier montre les touches à enfoncer à cet instant (couleur vive) et celles qu'on tient encore (couleur pâle).</p>
+    <p>Le petit chiffre après une note est son octave : 4 = celle du do central, marqué d'un point sur le clavier. Le trait sous une note indique sa durée. Barre d'espace : lecture / pause.</p>
+  </details>
+  <div id="bars"></div>
+</div></main>
+
+<!-- Données : le morceau, puis la banque de sons (facultative) -->
+<script src="song/song.js"></script>
+<script src="samples/salamander.js"></script>
+<!-- Application : chaque fichier est un module indépendant accroché à window.PT -->
+<script src="app/core.js"></script>
+<script src="app/audio.js"></script>
+<script src="app/keyboard.js"></script>
+<script src="app/score.js"></script>
+<script src="app/progress.js"></script>
+<script src="app/player.js"></script>
+<script src="app/main.js"></script>
+</body>
+</html>
