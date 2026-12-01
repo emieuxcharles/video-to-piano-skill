@@ -182,3 +182,10 @@ def layout_from(R, argv):
     black_row = [sum(R.px(ref, 1, x)) for x in range(R.W)]
     layout, ww = keyboard_layout([c for c, _ in dark_runs(black_row)], R.W, option(argv, '--lowest-midi', int))
     return layout, ref, first, last
+
+
+def usage(doc, argv, needed):
+    """Affiche l'aide du script et s'arrête si -h / --help est demandé ou s'il manque des arguments."""
+    positional = [a for a in argv if not a.startswith('-')]
+    if '-h' in argv or '--help' in argv or len(positional) < needed:
+        raise SystemExit(doc)

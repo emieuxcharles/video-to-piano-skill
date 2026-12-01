@@ -10,7 +10,7 @@ Regarder le PNG pour confirmer, et forcer le choix avec --band N ou en limitant 
 Écrit <image>.calib.json avec rows = [au-dessus du clavier, milieu des touches noires, bas des touches blanches].
 """
 import json, sys
-from ptlib import dark_runs, keyboard_layout, name
+from ptlib import dark_runs, keyboard_layout, name, usage
 
 
 def opt(argv, flag, cast=int):
@@ -18,6 +18,7 @@ def opt(argv, flag, cast=int):
 
 
 def main(argv):
+    usage(__doc__, argv, 3)
     path, W, H = argv[0], int(argv[1]), int(argv[2])
     ymin, ymax, band = opt(argv, '--ymin') or 0, opt(argv, '--ymax') or H - 1, opt(argv, '--band')
     data = open(path, 'rb').read()

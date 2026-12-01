@@ -9,7 +9,7 @@ Le rythme n'est pas comparé : seul l'ordre des notes compte, ce qui tolère un 
 Avec un second fichier, la deuxième plage est lue dans celui-ci.
 """
 import difflib, json, sys
-from ptlib import name
+from ptlib import name, usage
 
 
 def chords(events, t1, t2, window=0.09):
@@ -24,6 +24,7 @@ def chords(events, t1, t2, window=0.09):
 
 
 def main(argv):
+    usage(__doc__, argv, 3)
     ev1 = json.load(open(argv[0]))
     ev2 = json.load(open(argv[3])) if len(argv) > 3 else ev1
     a1, b1 = map(float, argv[1].split('-')); a2, b2 = map(float, argv[2].split('-'))

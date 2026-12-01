@@ -9,7 +9,7 @@ Affiche :
 Le choix final revient à qui lit ces chiffres : voir SKILL.md, « Caler la grille ».
 """
 import json, sys
-from ptlib import name
+from ptlib import name, usage
 
 
 def frac_error(onsets, anchor, p):
@@ -56,4 +56,5 @@ def main(path):
 
 
 if __name__ == '__main__':
+    usage(__doc__, sys.argv[1:], 1)
     main(sys.argv[1])

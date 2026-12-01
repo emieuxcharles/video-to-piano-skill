@@ -32,7 +32,8 @@
 | `grid.step` | Durée d'un pas en secondes. Peut être remplacé par `bpmHint` (tempo approximatif à la noire) : le pas est alors ajusté à ±5 %. |
 | `grid.downbeats` | Tempo libre, à la place de `anchorTime` / `step` : `{"first": n, "times": [...]}`. `times` donne le premier temps de chaque mesure à partir de la mesure `first`, plus la fin de la dernière. Les mesures avant `first` sont extrapolées. |
 | `grid.snap` | N'utiliser qu'un pas sur N (2 avec 16 pas par mesure = croches seulement). Défaut 1. |
-| `grid.chordWindow` | Secondes en dessous desquelles deux attaques forment un même accord. Défaut 0 à tempo régulier, 0,06 à tempo libre. |
+| `grid.chordWindow` | Écart maximal, en secondes, entre deux attaques successives d'un même accord (accord roulé compris). Défaut 0 à tempo régulier, 0,06 à tempo libre. |
+| `grid.chordSpan` | Étalement total maximal d'un accord, en secondes. Défaut 0,4. |
 | `grid.place` | `[[instant_s, mesure, pas]]` : position imposée pour les attaques à cet instant (±0,05 s). Le pas compte à partir de 0. |
 | `hands.split` | Numéro MIDI sous lequel une note va à la main gauche (60 = do central). |
 | `hands.byColor` | Main selon la couleur détectée. Noms possibles : red, orange, yellow, green, cyan, blue, purple, pink. |

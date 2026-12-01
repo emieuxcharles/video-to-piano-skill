@@ -39,7 +39,7 @@ Créer un dossier par morceau, à l'endroit choisi par l'utilisateur :
 cp -R "<skill>/assets/template/." "<morceau>/" && mkdir -p "<morceau>/song" "<morceau>/work"
 ```
 
-Dans tout ce qui suit, `<skill>` est le dossier de ce skill et les commandes se lancent depuis `<morceau>`.
+Dans tout ce qui suit, `<skill>` est le dossier de ce skill et les commandes se lancent depuis `<morceau>`. Chaque script affiche son mode d'emploi avec `-h`.
 
 ## Les étapes
 
@@ -52,8 +52,6 @@ sh "<skill>/scripts/fetch_video.sh" "<url>" work
 Le script télécharge avec `yt-dlp` la piste image seule, en MP4 H.264, 720p au plus : le skill ne lit pas le son, et cela évite d'avoir besoin de ffmpeg. Il affiche le titre, la chaîne et la durée, puis le chemin du fichier sur la dernière ligne. Le titre sert pour `meta.title`, et il dit souvent de quel type de vidéo il s'agit.
 
 Si `yt-dlp` manque, demander à l'utilisateur avant de l'installer (`brew install yt-dlp`). Si le téléchargement échoue (vidéo privée, restriction d'âge ou de pays), le dire et demander le fichier.
-
-La durée annoncée par `pt_video info` peut être fausse sur ces fichiers ; se fier à celle affichée par le script.
 
 ### 1. Regarder la vidéo et repérer le clavier
 
@@ -110,7 +108,7 @@ Un relevé qui n'a été lu que d'une seule façon peut être faux sans que rien
 python3 "<skill>/scripts/verify_notes.py" work [--from … --to …]
 ```
 
-Quelques écarts isolés sont normaux (note très courte, touche au bord de l'image). Des dizaines d'écarts signalent un mauvais repérage du clavier. Deux notes voisines d'un demi-ton jouées ensemble ne peuvent pas être confirmées par cette méthode. Si le script annonce que la vidéo n'a pas de barres, passer à l'une des deux autres sources.
+Quelques écarts isolés sont normaux (note très courte, touche au bord de l'image). Les morceaux de barres de notes tenues, coupées à l'image par un halo ou un reflet, sont écartés et simplement comptés. Des dizaines d'écarts signalent un mauvais repérage du clavier. Deux notes voisines d'un demi-ton jouées ensemble ne peuvent pas être confirmées par cette méthode. Si le script annonce que la vidéo n'a pas de barres, passer à l'une des deux autres sources.
 
 **Passage rejoué** (tutoriel lent, mains ensemble, après l'interprétation) : relever toute la vidéo dans un second dossier de travail, puis comparer les deux plages.
 
@@ -148,10 +146,18 @@ Le script cherche un pas régulier. Deux cas :
 
 Un pianiste presse et retient : aucune grille constante ne tient. On donne alors le **premier temps de chaque mesure**, et chaque note est placée proportionnellement à l'intérieur de sa mesure.
 
-- Relancer `timing.py` avec `--all` et relever les premiers temps : une basse qui revient à intervalle à peu près constant, un changement d'accord. La partition affichée, quand il y en a une, dit ce qui tombe sur le premier temps de chaque mesure.
+- Partir d'une proposition, puis la corriger :
+
+  ```bash
+  python3 "<skill>/scripts/suggest_downbeats.py" work/events.json --bar <durée d'une mesure en s> [--color <couleur de la main gauche>]
+  ```
+
+  Le script suit les basses de mesure en mesure. Lui donner la durée d'une mesure avec `--bar` : sans elle il la devine, souvent d'un facteur deux. Quand le tempo varie peu, il retrouve la plupart des mesures (29 sur 32 lors d'un essai) ; sur un rubato marqué, à peine la moitié. Les lignes marquées « ? » et les passages libres (introduction, cadence, point d'orgue, ralenti) sont à reprendre à la main.
+- Pour contrôler ou corriger : `timing.py --all` liste toutes les attaques. Un premier temps, c'est une basse qui revient à intervalle à peu près constant, un changement d'accord. La partition affichée, quand il y en a une, dit ce qui tombe sur le premier temps de chaque mesure.
 - `times` contient un instant par mesure, plus l'instant de fin de la dernière.
 - `snap` limite les positions possibles : avec 16 pas par mesure, `"snap": 2` n'utilise que les croches. Sur un jeu humain, une grille trop fine place les notes au hasard ; prendre la plus petite valeur réellement écrite dans le morceau.
 - Une mesure qui contient exactement autant d'attaques que de cases est rangée dans l'ordre, une note par case.
+- Les attaques très rapprochées sont regroupées en un accord, accords roulés compris (`chordWindow` : écart maximal entre deux attaques successives ; `chordSpan` : étalement total maximal).
 - `place` impose la position d'une attaque quand la proportion ne suffit pas (point d'orgue, ralenti, appoggiature).
 
 ```json

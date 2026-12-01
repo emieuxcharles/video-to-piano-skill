@@ -10,10 +10,11 @@ Une touche est « allumée » quand sa couleur est saturée (les touches au repo
 """
 import json, sys
 from collections import Counter
-from ptlib import Rows, color_name, layout_from, name, NAMES
+from ptlib import Rows, color_name, layout_from, name, usage, NAMES
 
 
 def main(argv):
+    usage(__doc__, argv, 1)
     folder = argv[0]
     R = Rows(folder)
     layout, ref, first, last = layout_from(R, argv)

@@ -45,7 +45,18 @@ func imageAt(_ t: Double) -> CGImage {
 switch a[1] {
 case "info":
   let s = track.naturalSize.applying(track.preferredTransform)
-  print(Int(abs(s.width)), Int(abs(s.height)), asset.duration.seconds, track.nominalFrameRate)
+  // Durée : nombre d'images (comptées sans décoder) / cadence. L'en-tête du fichier est faux sur certains
+  // MP4 téléchargés, qui annoncent le double de la durée réelle.
+  var count = 0
+  if let reader = try? AVAssetReader(asset: asset) {
+    let out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+    reader.add(out); reader.startReading()
+    while let sb = out.copyNextSampleBuffer() {
+      if CMSampleBufferGetNumSamples(sb) > 0 { count += CMSampleBufferGetNumSamples(sb) }
+    }
+  }
+  let fps = Double(track.nominalFrameRate)
+  print(Int(abs(s.width)), Int(abs(s.height)), count > 0 && fps > 0 ? Double(count) / fps : asset.duration.seconds, track.nominalFrameRate)
 
 case "frame":
   guard a.count >= 5 else { fail("usage: pt_video frame <video> <temps_s>[,<temps_s>...] <préfixe>") }

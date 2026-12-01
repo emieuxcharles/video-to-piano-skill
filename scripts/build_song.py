@@ -6,7 +6,8 @@ Calage sur la grille (meta.stepsPerBar pas par mesure), au choix dans `grid` :
   - tempo régulier : anchorTime + anchorBar + step (ou bpmHint) ;
   - tempo libre    : downbeats = {"first": n° de la première mesure repérée, "times": [premier temps de chaque mesure,
                      ..., fin de la dernière]} ; chaque note est placée proportionnellement dans sa mesure.
-  Options communes : snap (n'utiliser qu'un pas sur N), chordWindow (secondes : attaques quasi simultanées regroupées),
+  Options communes : snap (n'utiliser qu'un pas sur N), chordWindow (secondes entre deux attaques d'un même accord,
+                     accord roulé compris, dans la limite de chordSpan secondes au total),
                      place ([[instant_s, mesure, pas]] : position imposée pour les attaques à cet instant).
 
 Répartition des mains, par ordre de priorité :
@@ -80,10 +81,13 @@ def main(events_path, config_path, out_dir, dump=False):
 
     # 1. Regrouper les attaques quasi simultanées (accords), puis placer chaque groupe sur la grille.
     groups = []                                                            # [instant, pas, erreur ou None, [événements]]
+    span, last_onset = grid.get('chordSpan', 0.4), None
     for e in events:
-        if groups and e[0] - groups[-1][0] <= window:
-            groups[-1][3].append(e)
+        # Même accord si l'attaque suit de près la précédente du groupe (accord roulé), sans dépasser chordSpan au total.
+        if groups and e[0] - last_onset <= window and e[0] - groups[-1][0] <= span:
+            groups[-1][3].append(e); last_onset = e[0]
             continue
+        last_onset = e[0]
         forced = [fk for ft, fk in placed if abs(ft - e[0]) < 0.05]
         x = position(e[0]) / snap
         groups.append([e[0], forced[0] if forced else int(round(x)) * snap, None if forced else abs(x - round(x)), [e]])
@@ -150,11 +154,13 @@ def main(events_path, config_path, out_dir, dump=False):
             for s in range(spb):
                 here = [n for n in notes if n[0] == b and n[1] == s]
                 if here:
-                    L = ' '.join(nm(n[2]) for n in here if n[4] == 'L')
+                    L = ' '.join('%s(%d)' % (nm(n[2]), n[3]) for n in here if n[4] == 'L')
                     Rr = ' '.join('%s(%d)' % (nm(n[2]), n[3]) for n in here if n[4] == 'R')
-                    print('  pas %2d | G: %-22s | D: %s' % (s, L, Rr))
+                    print('  pas %2d | G: %-30s | D: %s' % (s, L, Rr))
 
 
 if __name__ == '__main__':
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    args = [a for a in sys.argv[1:] if not a.startswith('-')]
+    if len(args) < 3 or '-h' in sys.argv or '--help' in sys.argv:
+        sys.exit(__doc__)
     main(args[0], args[1], args[2], '--dump' in sys.argv)
