@@ -1,6 +1,6 @@
 ---
 name: video-to-piano-skill
-description: Transforme une vidéo tutoriel de piano (Synthesia « barres qui tombent », ou clavier dessiné dont les touches se colorent, avec ou sans partition et vrai piano filmé) en une page interactive pour apprendre le morceau — clavier qui montre les touches, notes séparées main droite / main gauche, mesure par mesure, lecture avec de vrais sons de piano, tempo réglable et boucle. À utiliser dès que l'utilisateur fournit une vidéo de piano (.mp4, .mov, .webm…) et veut apprendre à jouer le morceau, en extraire les notes, obtenir « la partition » ou savoir quelles touches appuyer, même s'il ne demande pas explicitement une page. Also use for "piano tutorial video to notes", "Synthesia video to sheet / keyboard view", "learn this piano song from a video".
+description: Transforme une vidéo tutoriel de piano (Synthesia « barres qui tombent », ou clavier dessiné dont les touches se colorent, avec ou sans partition et vrai piano filmé) en une page interactive pour apprendre le morceau — clavier qui montre les touches, notes séparées main droite / main gauche, mesure par mesure, lecture avec de vrais sons de piano, tempo réglable et boucle. À utiliser dès que l'utilisateur fournit une vidéo de piano (un fichier .mp4, .mov, .webm… ou une adresse YouTube) et veut apprendre à jouer le morceau, en extraire les notes, obtenir « la partition » ou savoir quelles touches appuyer, même s'il ne demande pas explicitement une page. Also use for "piano tutorial video to notes", "Synthesia video to sheet / keyboard view", "learn this piano song from a video".
 ---
 
 # Vidéo de piano → page d'apprentissage
@@ -11,7 +11,7 @@ Le résultat s'ouvre par double-clic sur `index.html`, sans serveur ni connexion
 
 ## Ce qu'il faut avant de commencer
 
-- **macOS** avec les outils en ligne de commande Xcode (`swiftc`) et `python3`. La lecture de la vidéo passe par AVFoundation, donc aucun autre outil n'est requis. Sur un autre système, voir `references/sans-macos.md` (variante ffmpeg, non testée).
+- **macOS** avec les outils en ligne de commande Xcode (`swiftc`) et `python3`. La lecture de la vidéo passe par AVFoundation, donc aucun autre outil n'est requis pour un fichier local. Pour partir d'une adresse en ligne, il faut en plus `yt-dlp`. Sur un autre système, voir `references/sans-macos.md` (variante ffmpeg, non testée).
 - **Une vidéo avec un clavier dessiné** dont les touches se colorent quand elles sont jouées, sur toute la largeur de l'image. C'est ce clavier que le skill lit. Un vrai piano filmé seul, sans clavier dessiné, ne convient pas : le dire à l'utilisateur plutôt que de produire un relevé faux.
 
 Les vidéos varient beaucoup. Deux familles ont été rencontrées, et le déroulé couvre les deux :
@@ -42,6 +42,18 @@ cp -R "<skill>/assets/template/." "<morceau>/" && mkdir -p "<morceau>/song" "<mo
 Dans tout ce qui suit, `<skill>` est le dossier de ce skill et les commandes se lancent depuis `<morceau>`.
 
 ## Les étapes
+
+### 0. Si l'utilisateur donne une adresse au lieu d'un fichier
+
+```bash
+sh "<skill>/scripts/fetch_video.sh" "<url>" work
+```
+
+Le script télécharge avec `yt-dlp` la piste image seule, en MP4 H.264, 720p au plus : le skill ne lit pas le son, et cela évite d'avoir besoin de ffmpeg. Il affiche le titre, la chaîne et la durée, puis le chemin du fichier sur la dernière ligne. Le titre sert pour `meta.title`, et il dit souvent de quel type de vidéo il s'agit.
+
+Si `yt-dlp` manque, demander à l'utilisateur avant de l'installer (`brew install yt-dlp`). Si le téléchargement échoue (vidéo privée, restriction d'âge ou de pays), le dire et demander le fichier.
+
+La durée annoncée par `pt_video info` peut être fausse sur ces fichiers ; se fier à celle affichée par le script.
 
 ### 1. Regarder la vidéo et repérer le clavier
 

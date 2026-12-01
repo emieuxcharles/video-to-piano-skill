@@ -17,17 +17,19 @@ Elle s'ouvre par double-clic, sans serveur ni connexion.
 git clone https://github.com/emieuxcharles/video-to-piano-skill ~/.claude/skills/video-to-piano-skill
 ```
 
-Ouvrir ensuite une nouvelle session Claude Code, donner une vidéo et demander par exemple : « aide-moi à apprendre ce morceau au piano ».
+Ouvrir ensuite une nouvelle session Claude Code, donner une vidéo (fichier ou adresse YouTube) et demander par exemple : « aide-moi à apprendre ce morceau au piano ».
 
 ## Prérequis
 
-- macOS avec `swiftc` (outils en ligne de commande Xcode) et `python3`. Aucune autre dépendance.
+- macOS avec `swiftc` (outils en ligne de commande Xcode) et `python3`.
+- Facultatif : [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`brew install yt-dlp`) pour donner une adresse YouTube au lieu d'un fichier. Vérifiez que les conditions du site et les droits sur la vidéo vous le permettent.
 - Une vidéo montrant un clavier dessiné, sur toute la largeur de l'image, dont les touches se colorent quand elles sont jouées.
 
 Une variante ffmpeg pour les autres systèmes est décrite dans `references/sans-macos.md` ; elle n'a pas été testée.
 
 ## Comment ça marche
 
+0. `scripts/fetch_video.sh` télécharge la vidéo si on donne une adresse.
 1. `scripts/pt_video.swift` lit la vidéo et garde trois lignes de pixels par image.
 2. `scripts/calibrate.py` repère le clavier ; `scripts/detect_notes.py` relève les touches allumées.
 3. `scripts/verify_notes.py` recoupe ce relevé avec les barres qui tombent ; `scripts/compare_passages.py` le fait avec un passage rejoué quand il n'y a pas de barres.
