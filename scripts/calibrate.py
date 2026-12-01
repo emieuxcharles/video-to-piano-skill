@@ -1,71 +1,104 @@
-"""Étape 1 — repère le clavier dans une image de la vidéo et propose les 3 lignes de pixels à lire.
+"""Étape 1 — repère le ou les claviers dans une image de la vidéo et propose les 3 lignes de pixels à lire.
 
-Usage : python3 calibrate.py <image.rgb> <largeur> <hauteur>
+Usage : python3 calibrate.py <image.rgb> <largeur> <hauteur> [--band N] [--ymin Y] [--ymax Y]
         (image.rgb vient de `pt_video frame` ; choisir un instant où aucune touche n'est enfoncée)
 
-Affiche et écrit dans <image>.calib.json :
-  rows = [au-dessus du clavier, milieu des touches noires, bas des touches blanches]
+Une vidéo peut montrer plusieurs claviers (un clavier dessiné ET un vrai piano filmé). Le script les liste tous ;
+par défaut il retient celui dont les touches noires sont les plus régulières, ce qui favorise un clavier dessiné.
+Regarder le PNG pour confirmer, et forcer le choix avec --band N ou en limitant la zone avec --ymin / --ymax.
+
+Écrit <image>.calib.json avec rows = [au-dessus du clavier, milieu des touches noires, bas des touches blanches].
 """
 import json, sys
 from ptlib import dark_runs, keyboard_layout, name
 
 
-def main(path, W, H):
+def opt(argv, flag, cast=int):
+    return cast(argv[argv.index(flag) + 1]) if flag in argv else None
+
+
+def main(argv):
+    path, W, H = argv[0], int(argv[1]), int(argv[2])
+    ymin, ymax, band = opt(argv, '--ymin') or 0, opt(argv, '--ymax') or H - 1, opt(argv, '--band')
     data = open(path, 'rb').read()
-    assert len(data) == W * H * 3, 'taille du fichier incohérente avec %dx%d' % (W, H)
+    if len(data) != W * H * 3:
+        sys.exit('Taille du fichier incohérente avec %dx%d.' % (W, H))
+
     def sums(y):
         row = data[y * W * 3:(y + 1) * W * 3]
         return [row[i] + row[i + 1] + row[i + 2] for i in range(0, W * 3, 3)]
 
-    # Zone des touches noires : la plus longue suite de lignes montrant le même nombre de plages sombres régulières.
-    counts = []
-    for y in range(H):
+    def bright_fraction(row):
+        return sum(1 for v in row if v > 450) / float(W)
+
+    # Une ligne « de touches noires » : au moins 10 plages sombres de largeur comparable, séparées par du blanc.
+    counts = [0] * H
+    for y in range(ymin, ymax + 1):
         row = sums(y)
         runs = dark_runs(row)
         widths = sorted(w for _, w in runs)
-        bright = sum(1 for v in row if v > 450) / float(W)   # entre les touches noires, on doit voir du blanc
-        regular = len(runs) >= 10 and widths[-1] <= 2.2 * widths[len(widths) // 2] and bright > 0.3
-        counts.append(len(runs) if regular else 0)
-    best = (0, 0, 0)                                        # (longueur, début, nombre de touches noires)
-    y = 0
+        if len(runs) >= 10 and widths[-1] <= 2.2 * widths[len(widths) // 2] and bright_fraction(row) > 0.3:
+            counts[y] = len(runs)
+    bands, y = [], 0
     while y < H:
         if counts[y]:
             s = y
             while y < H and counts[y] == counts[s]:
                 y += 1
-            if y - s > best[0]:
-                best = (y - s, s, counts[s])
+            if y - s >= 4:
+                bands.append((s, y - 1, counts[s]))
         else:
             y += 1
-    length, yb0, n_black = best
-    if length < 4:
-        sys.exit('Clavier introuvable : aucune bande de touches noires régulière. Regarder le PNG et choisir un autre instant.')
-    yb1 = yb0 + length - 1
-    y_black = (yb0 + yb1) // 2
+    if not bands:
+        sys.exit('Aucun clavier trouvé : pas de bande de touches noires régulière. Regarder le PNG, choisir un autre instant '
+                 '(image noire ? touches enfoncées ?) ou limiter la zone avec --ymin / --ymax.')
 
-    # Zone des touches blanches seules : lignes claires sous les touches noires.
-    whites = [yy for yy in range(yb1 + 1, H) if sum(1 for v in sums(yy) if v > 450) > 0.7 * W]
-    if not whites:
-        sys.exit('Bas des touches blanches introuvable sous la ligne %d.' % yb1)
-    y_white = whites[len(whites) // 2]
+    cands = []
+    for yb0, yb1, n_black in bands:
+        y_black = (yb0 + yb1) // 2
+        runs = dark_runs(sums(y_black))
+        try:
+            layout, ww = keyboard_layout([c for c, _ in runs], W)
+        except ValueError:
+            continue
+        # Bas des touches blanches : la première suite continue de lignes claires sous les touches noires
+        # (on s'arrête dès qu'elle finit, pour ne pas déborder sur ce qui se trouve sous le clavier).
+        whites, yy = [], yb1 + 1
+        while yy < H and not whites and yy <= yb1 + (yb1 - yb0) + 10:
+            if bright_fraction(sums(yy)) > 0.7:
+                while yy < H and bright_fraction(sums(yy)) > 0.7:
+                    whites.append(yy); yy += 1
+            yy += 1
+        if not whites:
+            continue
+        y_top = yb0
+        while y_top > 0 and bright_fraction(sums(y_top - 1)) > 0.3:
+            y_top -= 1
+        # Régularité : écart-type des largeurs de touches noires rapporté à leur moyenne (0 = dessin parfait).
+        ws = [w for _, w in runs]; mean = sum(ws) / len(ws)
+        jitter = (sum((w - mean) ** 2 for w in ws) / len(ws)) ** 0.5 / mean
+        cands.append({'band': len(cands), 'blackRows': [yb0, yb1], 'blackKeys': n_black, 'keys': len(layout),
+                      'lowest': name(min(layout)), 'highest': name(max(layout)), 'lowestMidi': min(layout),
+                      'whiteKeyWidth': round(ww, 2), 'jitter': round(jitter, 3),
+                      'rows': [max(0, y_top - max(4, H // 60)), y_black, whites[len(whites) // 2]]})
+    if not cands:
+        sys.exit('Des bandes sombres ont été vues, mais aucune ne ressemble à un clavier complet.')
 
-    # Haut du clavier : on remonte tant que les lignes ressemblent encore au clavier.
-    y_top = yb0
-    while y_top > 0 and sum(1 for v in sums(y_top - 1) if v > 450) > 0.3 * W:
-        y_top -= 1
-    y_above = max(0, y_top - max(4, H // 60))
-
-    layout, ww = keyboard_layout([c for c, _ in dark_runs(sums(y_black))], W)
-    lo, hi = min(layout), max(layout)
-    out = {'width': W, 'height': H, 'rows': [y_above, y_black, y_white], 'blackKeys': n_black,
-           'keys': len(layout), 'lowest': name(lo), 'highest': name(hi), 'lowestMidi': lo, 'whiteKeyWidth': round(ww, 2)}
+    print('Claviers candidats :')
+    for c in cands:
+        print('  --band %d : lignes %d à %d, %d touches (%s → %s), touche blanche %.1f px, irrégularité %.3f, rows=%d,%d,%d'
+              % (c['band'], c['blackRows'][0], c['blackRows'][1], c['keys'], c['lowest'], c['highest'], c['whiteKeyWidth'], c['jitter'], *c['rows']))
+    chosen = cands[band] if band is not None else min(cands, key=lambda c: (c['jitter'], -c['keys']))
+    out = dict(chosen, width=W, height=H)
     json.dump(out, open(path.rsplit('.', 1)[0] + '.calib.json', 'w'), indent=1)
-    print('touches noires : lignes %d à %d (%d touches noires)' % (yb0, yb1, n_black))
-    print('clavier        : %d touches, de %s à %s, touche blanche = %.2f px' % (len(layout), name(lo), name(hi), ww))
-    print('rows=%d,%d,%d' % tuple(out['rows']))
-    if len(layout) != 88:
-        print('ATTENTION : ce n\'est pas un clavier de 88 touches ; vérifier l\'octave sur le PNG et passer --lowest-midi à detect_notes.py si besoin.')
+    print('Retenu : --band %d' % chosen['band'])
+    print('rows=%d,%d,%d' % tuple(chosen['rows']))
+    if len(cands) > 1:
+        print('Plusieurs claviers : vérifier sur le PNG que le clavier retenu est celui dont les touches se colorent.')
+    if chosen['keys'] != 88:
+        print('Ce clavier n\'a pas 88 touches : l\'octave est devinée. La confirmer sur l\'image (repère C4, partition affichée) '
+              'et passer --lowest-midi aux étapes suivantes si elle est fausse.')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
+    main(sys.argv[1:])

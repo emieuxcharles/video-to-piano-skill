@@ -129,3 +129,56 @@ def keyboard_layout(black_centers, width, lowest_midi=None):
         if (lo + shift) % 12 != lo % 12:
             raise ValueError('lowest_midi=%d ne correspond pas à la touche la plus à gauche (%s)' % (lowest_midi, NAMES[lo % 12]))
     return {s + shift: v for s, v in keys_rel.items()}, ww
+
+
+def option(argv, flag, cast=float, default=None):
+    return cast(argv[argv.index(flag) + 1]) if flag in argv else default
+
+
+def pick_ref_frame(R, first=0, last=None):
+    """Numéro d'une image où le clavier est visible et où aucune touche n'est allumée.
+
+    Parmi les images sans aucun pixel coloré sur les deux lignes du clavier, on retient le nombre de touches noires
+    le plus souvent vu, puis la première image qui en montre autant. Compter seulement les images « au repos » écarte
+    à la fois les touches enfoncées (colorées) et les images de transition. Évite de supposer que la vidéo commence
+    sur un clavier au repos.
+    """
+    last = len(R.times) - 1 if last is None else last
+    step = max(1, (last - first) // 600)
+    seen = {}
+    for fi in range(first, last + 1, step):
+        black = [R.px(fi, 1, x) for x in range(R.W)]
+        n = len(dark_runs([sum(p) for p in black]))
+        lit = sum(1 for p in black if color_name(p) is not None)
+        lit += sum(1 for x in range(0, R.W, 2) if color_name(R.px(fi, 2, x)) is not None)
+        if n >= 5:
+            seen[fi] = (n, lit)
+    if not seen:
+        raise ValueError('aucune image ne montre de clavier sur la ligne des touches noires')
+    quiet = min(lit for _, lit in seen.values())
+    rest = {fi: n for fi, (n, lit) in seen.items() if lit == quiet}
+    counts = {}
+    for n in rest.values():
+        counts[n] = counts.get(n, 0) + 1
+    target = max(counts, key=lambda n: (counts[n], n))
+    return min(fi for fi, n in rest.items() if n == target)
+
+
+def frame_range(R, argv):
+    """Indices de la première et de la dernière image pour --from / --to (en secondes)."""
+    t1, t2 = option(argv, '--from', float, R.times[0]), option(argv, '--to', float, R.times[-1])
+    idx = [i for i, t in enumerate(R.times) if t1 <= t <= t2]
+    if not idx:
+        raise ValueError('aucune image entre %.1f s et %.1f s' % (t1, t2))
+    return idx[0], idx[-1]
+
+
+def layout_from(R, argv):
+    """Géométrie du clavier lue sur l'image de référence (--ref-frame, ou choisie automatiquement)."""
+    first, last = frame_range(R, argv)
+    ref = option(argv, '--ref-frame', int)
+    if ref is None:
+        ref = pick_ref_frame(R, first, last)
+    black_row = [sum(R.px(ref, 1, x)) for x in range(R.W)]
+    layout, ww = keyboard_layout([c for c, _ in dark_runs(black_row)], R.W, option(argv, '--lowest-midi', int))
+    return layout, ref, first, last

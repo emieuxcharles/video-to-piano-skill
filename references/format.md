@@ -30,6 +30,10 @@
 | `meta.startBar` | Mesure affichée à l'ouverture (utile pour passer une introduction libre). |
 | `grid.anchorTime` | Instant, en secondes, du premier temps de la mesure `anchorBar`. |
 | `grid.step` | Durée d'un pas en secondes. Peut être remplacé par `bpmHint` (tempo approximatif à la noire) : le pas est alors ajusté à ±5 %. |
+| `grid.downbeats` | Tempo libre, à la place de `anchorTime` / `step` : `{"first": n, "times": [...]}`. `times` donne le premier temps de chaque mesure à partir de la mesure `first`, plus la fin de la dernière. Les mesures avant `first` sont extrapolées. |
+| `grid.snap` | N'utiliser qu'un pas sur N (2 avec 16 pas par mesure = croches seulement). Défaut 1. |
+| `grid.chordWindow` | Secondes en dessous desquelles deux attaques forment un même accord. Défaut 0 à tempo régulier, 0,06 à tempo libre. |
+| `grid.place` | `[[instant_s, mesure, pas]]` : position imposée pour les attaques à cet instant (±0,05 s). Le pas compte à partir de 0. |
 | `hands.split` | Numéro MIDI sous lequel une note va à la main gauche (60 = do central). |
 | `hands.byColor` | Main selon la couleur détectée. Noms possibles : red, orange, yellow, green, cyan, blue, purple, pink. |
 | `hands.overrides` | `[mesure, pas, midi, "L" ou "R"]`. Priorité sur tout le reste. Le pas compte à partir de 0. |
@@ -51,7 +55,7 @@ window.PT_SONG = {
 }
 ```
 
-`bpm` est calculé à partir du pas. `source` sert à afficher le repère « vidéo m:ss » de chaque mesure.
+`bpm` est calculé à partir du pas (ou de la durée médiane d'une mesure à tempo libre). `source` sert à afficher le repère « vidéo m:ss » de chaque mesure ; à tempo libre il contient aussi `barTimes`, un instant par mesure.
 
 ## Interface (`assets/template/`)
 

@@ -5,15 +5,15 @@ les mêmes fichiers avec ffmpeg ; vérifier chaque sortie avant de s'y fier, et 
 
 Les scripts Python attendent dans `work/` :
 
-- `ref.rgb` : une image complète, pixels RGB bruts (3 octets par pixel, ligne par ligne).
+- `f_<temps>.rgb` : une image complète, pixels RGB bruts (3 octets par pixel, ligne par ligne).
 - `rows.bin` : pour chaque image de la vidéo, trois lignes de pixels RGB bruts, dans l'ordre `a,b,c` donné par `calibrate.py`.
 - `times.txt` : première ligne `# <largeur> <hauteur> a,b,c`, puis un horodatage en secondes par image.
 
 ## Image de référence
 
 ```bash
-ffmpeg -ss 0 -i "<video>" -frames:v 1 work/ref.png
-ffmpeg -ss 0 -i "<video>" -frames:v 1 -f rawvideo -pix_fmt rgb24 work/ref.rgb
+ffmpeg -ss 10 -i "<video>" -frames:v 1 work/f_10.png
+ffmpeg -ss 10 -i "<video>" -frames:v 1 -f rawvideo -pix_fmt rgb24 work/f_10.rgb
 ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 "<video>"
 ```
 

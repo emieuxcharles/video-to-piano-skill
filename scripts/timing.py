@@ -1,6 +1,7 @@
 """Étape 4 — aide à trouver le tempo et le début des mesures.
 
-Usage : python3 timing.py <dossier de travail>/events.json
+Usage : python3 timing.py <dossier de travail>/events.json [--all]
+        (--all : lister toutes les attaques, utile pour relever les premiers temps d'un morceau à tempo libre)
 
 Affiche :
   1. les durées de pas candidates (la plus petite subdivision régulière du morceau) ;
@@ -28,6 +29,10 @@ def main(path):
     anchor = core[0]
     grid = [(frac_error(core, anchor, i / 1000.0), i / 1000.0) for i in range(60, 700)]     # 0,06 s à 0,70 s
     minima = [(e, p) for (e0, _), (e, p), (e1, _) in zip(grid, grid[1:], grid[2:]) if e < e0 and e <= e1 and e < 0.17]
+    if not minima:
+        print('Aucun pas régulier trouvé : le morceau est sans doute joué à tempo libre (vrai pianiste, rubato).')
+        print('Dans ce cas, ne pas chercher un pas constant : relever le premier temps de chaque mesure')
+        print('dans la liste ci-dessous et les donner dans grid.downbeats (voir SKILL.md, « Tempo libre »).')
     print('Durées de pas candidates (erreur : 0 = parfaitement régulier, 0,25 = hasard)')
     print('  pas (s)   erreur   tempo selon le nombre de pas par temps :  2      3      4      6')
     for e, p in sorted(minima, key=lambda v: v[1]):
@@ -39,7 +44,8 @@ def main(path):
     low = sorted(m for _, _, m, _ in ev)[len(ev) // 3]
     print('\nPremières attaques (b = note grave, souvent le 1er temps d\'une mesure)')
     last = None
-    for t, d, m, c in ev[:90]:
+    limit = len(ev) if '--all' in sys.argv else 90
+    for t, d, m, c in ev[:limit]:
         gap = '' if last is None else '+%.2f' % (t - last)
         print('  %7.2f s %6s  %-4s %s %s' % (t, gap, name(m), c, 'b' if m <= low else ''))
         last = t

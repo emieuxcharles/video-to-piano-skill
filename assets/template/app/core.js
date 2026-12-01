@@ -54,8 +54,12 @@
       chord: (bar) => chords[bar] || '',
       /** Repère dans la vidéo d'origine (m:ss), ou '' si la source n'est pas connue. */
       barTime(bar) {
-        if (src.bar1Start == null || src.barDuration == null) return '';
-        const t = src.bar1Start + (bar - 1) * src.barDuration;
+        // Tempo libre : un instant par mesure (barTimes) ; tempo régulier : début + durée constante.
+        let t;
+        if (src.barTimes && src.barTimes[bar - 1] != null) t = src.barTimes[bar - 1];
+        else if (src.bar1Start != null && src.barDuration != null) t = src.bar1Start + (bar - 1) * src.barDuration;
+        else return '';
+        if (t < 0) return '';
         return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
       },
       /** Notes attaquées au pas k et notes encore tenues à ce pas. */

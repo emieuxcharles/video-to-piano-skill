@@ -22,7 +22,7 @@ Ouvrir ensuite une nouvelle session Claude Code, donner une vidéo et demander p
 ## Prérequis
 
 - macOS avec `swiftc` (outils en ligne de commande Xcode) et `python3`. Aucune autre dépendance.
-- Une vidéo où le clavier est visible en bas de l'image et où les touches se colorent quand elles sont jouées.
+- Une vidéo montrant un clavier dessiné, sur toute la largeur de l'image, dont les touches se colorent quand elles sont jouées.
 
 Une variante ffmpeg pour les autres systèmes est décrite dans `references/sans-macos.md` ; elle n'a pas été testée.
 
@@ -30,8 +30,8 @@ Une variante ffmpeg pour les autres systèmes est décrite dans `references/sans
 
 1. `scripts/pt_video.swift` lit la vidéo et garde trois lignes de pixels par image.
 2. `scripts/calibrate.py` repère le clavier ; `scripts/detect_notes.py` relève les touches allumées.
-3. `scripts/verify_notes.py` recoupe ce relevé avec les barres qui tombent.
-4. `scripts/timing.py` aide à trouver le tempo ; `scripts/build_song.py` cale les notes sur les mesures et répartit les mains.
+3. `scripts/verify_notes.py` recoupe ce relevé avec les barres qui tombent ; `scripts/compare_passages.py` le fait avec un passage rejoué quand il n'y a pas de barres.
+4. `scripts/timing.py` aide à trouver le tempo ; `scripts/build_song.py` cale les notes sur les mesures, à tempo régulier ou libre, et répartit les mains.
 5. L'interface de `assets/template/` est copiée dans le dossier du morceau.
 
 Le déroulé complet, avec les points qui demandent du jugement, est dans [SKILL.md](SKILL.md).
@@ -40,7 +40,7 @@ Le déroulé complet, avec les points qui demandent du jugement, est dans [SKILL
 
 - Le relevé vient de l'image seule ; la bande-son n'est pas analysée.
 - La répartition des mains est une déduction quand la vidéo ne colore pas chaque main.
-- Mis au point sur une seule vidéo pour l'instant.
+- Mis au point sur deux vidéos : une de type Synthesia, une avec partition, clavier dessiné et vrai piano filmé.
 
 ## Crédits
 
